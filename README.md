@@ -10,8 +10,7 @@ wording into AST and generate wording from the current AST. Parsing can refuse
 or return several readings; each reading is shown before explicit application.
 Printing succeeds only when Grammar verifies its wording against the current
 meaning. Unsupported projections show a refusal; the app never presents old
-wording as the output of edited blocks. This is a rules authoring tool, not a
-Magic rules engine.
+wording as the output of edited blocks.
 
 ## Build and run
 
@@ -32,11 +31,8 @@ loads lazily in the validation worker. The browser keeps integer fields exactly,
 including values outside JavaScript's safe-number range.
 
 The default build fetches a checksum-pinned catalog release using
-`catalog.lock.json`. This initial 33,529-record catalog preserves the frozen
-MTGish-produced AST at the documented Source hash, including multi-face cards.
-It is not a new Scryfall snapshot or an implicit selection from ambiguous grammar
-readings. The AST/contract crates remain the schema authority. The catalog is a
-GitHub release asset, not a crate or a large checked-in data file.
+`catalog.lock.json`. The catalog contains 33,529 card records, including
+multi-face cards, and is distributed as a GitHub release asset.
 
 Set `ORACLE_BLOCKS_CATALOG=/path/to/cards.jsonl` to build with another owned
 UnifiedCard JSONL export (or version-1 portable records with a `card` member).
@@ -60,20 +56,17 @@ selectors, round trips, migrations, named bindings, unsafe integer boundaries,
 optional controls, and Oracle parse/edit/verified print/refusal. CI builds the
 standalone HTML and retains it as an artifact after these checks.
 
-## Ownership
+## AST and validation
 
-* [`oracle-grammar`](https://github.com/vishvananda/oracle-grammar) owns AST,
-  validation, canonicalization, migrations and Oracle parse/print. This repo pins
-  published `oracle-ir-contract` 0.2.3 and `oracle-ir-grammar` 0.2.11 (schema 191).
-* [`mtgish`](https://github.com/vishvananda/mtgish) owns MTGish → AST lowering and
-  comparison with released Grammar data.
-* [`Cantrip tooling`](https://github.com/vishvananda/cantrip-rs/tree/tools/oracle-codegen-20261115/tools)
-  owns AST → Cantrip generation and card lanes.
+Oracle Blocks uses `oracle-ir-contract` 0.2.3 and `oracle-ir-grammar` 0.2.11
+from Oracle Grammar (schema 191). The catalog builder derives the block schema
+from the published Rust declarations. [Oracle Grammar](https://github.com/vishvananda/oracle-grammar) · [Editor design notes](web/README.md)
 
-There are no local path dependencies on either consumer. The catalog builder
-reflects published Rust declarations; the UI adds presentation conveniences
-without creating a second AST schema. No backend generator or campaign state
-belongs here. See [editor design notes](web/README.md) for the UI details.
+## License
 
-Extracted from MTGish `5a0546450b7ad3ba07b583dfb749051b7b763a9b`, preserving
-its MIT license and Blockly's Apache-2.0 notice under `web/vendor`.
+Oracle Blocks is licensed under the Apache License, Version 2.0. [License](LICENSE)
+
+Bundled Blockly is distributed under its own Apache 2.0 notice. [Blockly license](web/vendor/LICENSE.blockly)
+
+Magic card names and Oracle text belong to Wizards of the Coast. Oracle Blocks
+is an unofficial fan project. [Wizards Fan Content Policy](https://company.wizards.com/fancontentpolicy)

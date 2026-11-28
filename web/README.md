@@ -1,17 +1,9 @@
-# Card blocks demo
+# Oracle Blocks editor
 
-The Wasm bridge now depends directly on Oracle Grammar's `oracle-ir-contract`
-package at the workspace's immutable model revision. Browser validation and
-compact card-code editing do not compile the MTGish Source parser or generator.
-The proposed long-term home is a separate `oracle-blocks` repository; see
-[the component ownership plan](../../../../docs/oracle-owned-model-consumers-20261113.md).
-
-
-The generated `card-blocks.html` is one self-contained file. Open it in a modern
-browser; it also works from an ordinary static web server. Search the entire
-checked-in card corpus, inspect/edit the blocks, start a blank creature or draw
-spell, and export validated normalized IR JSON or editable card code. No server, CDN, network service,
-Oracle-text reconstruction or Cantrip runtime is involved.
+The Wasm bridge uses Oracle Grammar's `oracle-ir-contract` for browser validation
+and card-code editing. Open the standalone `build/index.html` in a browser or
+serve it from a static web server. Search the embedded card catalog, edit
+blocks, and export validated IR JSON or editable card code.
 
 The **Build** view groups each face's abilities by where or when they function.
 An instant or sorcery opens with **When this spell resolves**, ready for effects.
@@ -252,12 +244,7 @@ remain explicit. Omitted mana cost means no mana cost, while `mana_cost: []`
 means a zero cost. Absent power/toughness differs from `[0, 0]`.
 
 Rust APIs are `oracle_ir_contract::human::{read, write}` and
-`oracle_ir_contract::targets::TargetSelector`. Inspect a card or lower a `.card` file:
-
-```sh
-cargo run --manifest-path rust_syntax/Cargo.toml -p mtgish-ast --bin ast -- card-code data/mtgish.lines.ron 'Lightning Bolt'
-cargo run --manifest-path rust_syntax/Cargo.toml -p mtgish-ast --bin ast -- read-card-code /tmp/example.card
-```
+`oracle_ir_contract::targets::TargetSelector`.
 
 Movement destinations carry the modifiers that belong to their zone.
 `OwnersHand` needs no empty arrival block. `Battlefield {controller: Owner}` can
@@ -286,9 +273,7 @@ available in their original representation.
 
 ## Build
 
-See the [standalone repository README](../README.md) for current build and test
-commands. Code paths and commands below the design notes describe the original
-extraction and are historical where explicitly referring to MTGish.
+See the [repository README](../README.md) for build and test commands.
 
 ## Design
 
@@ -343,47 +328,18 @@ amounts accept literal shadows or expressions in the creating scope; granted
 rules have fresh scopes. Schema-180 saves with names retain their stable binding
 identities, including names in nested granted rules, after native migration.
 
-For native JSON upgrades:
-
-```sh
-cargo run --manifest-path rust_syntax/Cargo.toml -p mtgish-ast --bin ast -- migrate-ir old.ir.json > current.ir.json
-```
-
 ## Verification
 
 ```sh
-cargo test --manifest-path rust_syntax/Cargo.toml -p mtgish-blockly-wasm --lib
-cargo test --manifest-path rust_syntax/Cargo.toml -p mtgish-ir --lib
-cargo test --manifest-path rust_syntax/Cargo.toml -p mtgish-ast --test human_code
-# Full semantic card-code roundtrip after building the demo:
-HUMAN_CODE_CORPUS="$PWD/__build/blockly/cards.jsonl" cargo test --manifest-path rust_syntax/Cargo.toml -p mtgish-ast --test human_code -- --include-ignored
-cargo test --manifest-path rust_syntax/Cargo.toml -p mtgish-ast --bin blockly_catalog
-# Optional browser regressions (requires Playwright and a Chromium installation):
-cd rust_syntax/normalize/tools/blockly
-npm ci
-npx playwright install chromium
-npm test -- /tmp/card-blocks.html
-npm run test:catalog -- /tmp/card-blocks.html
-npm run test:authoring -- /tmp/card-blocks.html
-npm run test:targets -- /tmp/card-blocks.html
-npm run test:code -- /tmp/card-blocks.html
-npm run test:sockets -- /tmp/card-blocks.html
-npm run test:migration -- /tmp/card-blocks.html
-npm run test:bindings -- /tmp/card-blocks.html
-npm run test:names -- /tmp/card-blocks.html
-npm run test:branches -- /tmp/card-blocks.html
-npm run test:copy -- /tmp/card-blocks.html
+cargo test --locked --workspace --features oracle-text
+python3 -m unittest discover -s tools
+npm --prefix web run test:all -- "$PWD/build/index.html"
 ```
 
 Primary Blockly documentation: [connection checks](https://docs.blockly.com/guides/create-custom-blocks/inputs/connection-checks/),
 [serialization](https://docs.blockly.com/guides/configure/serialization/) and
 [mutator state](https://docs.blockly.com/guides/create-custom-blocks/mutators/).
 Wasm is packaged using [wasm-bindgen's no-bundler output](https://wasm-bindgen.github.io/wasm-bindgen/examples/without-a-bundler.html).
-
-The earlier `~/mtgish_blockly_demo.tgz` demonstrated useful typed connections,
-list controls and workspace persistence, but targeted the original parser's
-Source enums. This implementation targets the normalized IR and derives the
-block definitions from that model. It does not execute generated JavaScript.
 
 Validated initial build (2026-11-08): all 33,529 corpus records round-trip through
 the generated block schema and pass the real Wasm validator, with zero failures.
@@ -393,11 +349,6 @@ planeswalkers and exact-duration effects. Browser scenarios also cover search,
 new cards, field edits, grouped list undo/redo, incompatible socket rejection,
 JSON download, invalid result scope, workspace restoration and the maximum i64.
 No HTTP requests are made when opening the standalone file from disk.
-
-Initial native checks passed 137 AST library tests plus the schema-export and
-Wasm-bridge tests (one opt-in AST audit ignored). That first build added no IR
-enum or engine behavior. Later schema changes are tracked in
-[the implementation record](../../../../docs/ast-clarity-implementation.md).
 
 ## Deployment
 
@@ -458,14 +409,6 @@ excluded from card equality and engine lookup. Numeric ID types stay unchanged.
 canonicalization; `Document::transport` applies it while preserving identities
 and names, or rejects an ambiguous declaration merge or split atomically.
 
-```sh
-# Reformat a .card file while retaining its names:
-ast format-card-code card.card > formatted.card
-# Save and restore the complete authoring document:
-ast read-card-document card.card > document.json
-ast format-card-document document.json > restored.card
-```
-
 The Wasm parser's `document` response carries this authoring format.
 `describe_card_bindings` creates a document from exact IR without changing its
 IDs; `format_card_document` validates and formats a saved document and returns
@@ -475,17 +418,10 @@ inspection API exposes these as `cardBlocks.describeBindings(irText)` and
 name-aware validation and code formatting. Import also accepts a saved native
 authoring-document JSON file.
 
-Run `npm run test:bindings -- /tmp/card-blocks.html` to test the actual Wasm
-bridge, including renames, explicit unused results, scope identity, sibling
-reflexive targets and target-dependent activation modifiers.
-
-The opt-in native name audit assigns a distinct explicit name to every target,
-result, loop and selection in all 33,529 normalized records, then reparses each
-formatted card and compares canonical meaning:
-
-```sh
-AUTHORING_CORPUS="$PWD/__build/blockly/cards.jsonl" cargo test --manifest-path rust_syntax/Cargo.toml -p mtgish-ast --test authoring_names all_records_support_the_authoring_document -- --ignored
-```
+From the repository root, run
+`npm --prefix web run test:bindings -- "$PWD/build/index.html"` to test
+renames, explicit unused results, scope identity, sibling reflexive targets,
+and target-dependent activation modifiers in the Wasm bridge.
 
 Validated naming update (2026-11-09): the browser test edits an actual name text
 field and reference menu, names an unused result on demand, renames all four
