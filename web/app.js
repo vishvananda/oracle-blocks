@@ -1118,7 +1118,7 @@
     $('validation').textContent=waiting?'Checking in Rust / Wasm…':'Needs attention'; $('validation-detail').textContent=text;
   }
   const workerCode = `${VALIDATOR_GLUE}\nself.onmessage=async e=>{const m=e.data;try{
-    if(m.init){const stream=new Blob([Uint8Array.from(atob(m.init),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'));wasm_bindgen.initSync({module:new Uint8Array(await new Response(stream).arrayBuffer())});self.postMessage({ready:true});}
+    if(m.init){const stream=new Blob([Uint8Array.from(atob(m.init),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'));wasm_bindgen.initSync({module:new Uint8Array(await new Response(stream).arrayBuffer())});self.postMessage({ready:true,oracle:JSON.parse(wasm_bindgen.oracle_status())});}
     else if(m.oracleParse!==undefined)self.postMessage({id:m.id,result:JSON.parse(wasm_bindgen.oracle_to_ir(m.oracleParse))});
     else if(m.oraclePrint!==undefined)self.postMessage({id:m.id,result:JSON.parse(wasm_bindgen.ir_to_oracle(m.oraclePrint))});
     else if(m.batch)self.postMessage({id:m.id,batch:m.batch.map(ir=>{const r=JSON.parse(wasm_bindgen.validate_ir(ir));return {valid:r.valid,error:r.error};})});
@@ -1136,7 +1136,10 @@
   function validateTexts(batch){return new Promise((resolve,reject)=>{const id=nextRequest--;requests.set(id,{resolve,reject});worker.postMessage({id,batch});});}
   worker.onmessage=e=>{
     if(requests.has(e.data.id)){const p=requests.get(e.data.id);requests.delete(e.data.id);e.data.error?p.reject(Error(e.data.error)):p.resolve(e.data.batch??e.data.result);return;}
-    if(e.data.ready){workerReady=true;startedResolve();changed();return;}
+    if(e.data.ready){
+      if(e.data.oracle.available)$('oracle-grammar').textContent='Oracle Grammar '+e.data.oracle.grammar;
+      workerReady=true;startedResolve();changed();return;
+    }
     if(!workerReady&&e.data.error&&e.data.id===undefined){startedReject(Error(e.data.error));invalid(e.data.error);return;}
 
   };

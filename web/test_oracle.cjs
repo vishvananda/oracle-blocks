@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
+const {readFileSync}=require('node:fs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 let browser;
 (async()=>{
@@ -12,6 +13,9 @@ let browser;
  await page.waitForFunction(()=>window.cardBlocks?.valid(),null,{timeout:120000});
  const before=await page.evaluate(()=>window.cardBlocks.encode(window.cardBlocks.generated()));
  await page.locator('#oracle-open').click();
+ const version=readFileSync(path.join(__dirname,'../Cargo.lock'),'utf8').match(/^name = "oracle-ir-grammar"\nversion = "([^"]+)"/m)?.[1];
+ assert.ok(version,'Cargo.lock pins Oracle Grammar');
+ assert.equal(await page.locator('#oracle-grammar').textContent(),'Oracle Grammar '+version);
  await page.locator('#oracle-text').fill('Lightning Bolt deals 5 damage to any target.');
  await page.locator('#oracle-parse').click();
  await page.locator('#oracle-readings').waitFor({state:'visible',timeout:120000});
