@@ -46,7 +46,7 @@ let browser,page;
  // Control instructions are discoverable through the same shared search as
  // actions. Build a real instruction sequence from its flyout starter, keeping
  // the existing action and receipt inside it.
- for(const wire of ['Group','If','Optional','ChooseOne','ForEachPlayer','ForEachObject','Repeatable','RepeatableWithLimit']) {
+ for(const wire of ['Group','If','Optional','ChooseOne','ForEachPlayer','ForEachPlayerInTurnOrder','ForEachPlayerInChosenOrder','ForEachObject','Repeatable','RepeatableWithLimit']) {
   await page.locator('#block-search').fill(wire);
   await page.waitForFunction(wire=>window.cardBlocks.workspace.getFlyout().getWorkspace().getTopBlocks(false).some(b=>b.state.ty.named==='Instruction'&&b.state.variant===wire),wire);
  }
@@ -76,7 +76,7 @@ let browser,page;
   }
   return count;
  });
- assert.equal(actionCount,133); // Contract 0.2.1 consolidates CounterWith into Counter.
+ assert.equal(actionCount,156);
  const wasmExamples=await page.evaluate(async()=>{
   const d=window.cardBlocks,names=['Cloudshift',"Conjurer's Closet",'Restoration Angel','Basalt Golem','Counterspell','Llanowar Elves','Fire // Ice','Delver of Secrets // Insectile Aberration','Jace, the Mind Sculptor','The Wandering Emperor','Brainstorm','Halfdane','Rolling Hamsphere','Knowledge Pool','Lagrella, the Magpie','Two-Headed Giant','Mana Clash'];
   for(const name of names){

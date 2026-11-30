@@ -9,7 +9,6 @@ use std::{
 };
 
 use oracle_ir_contract::declarations;
-const SOURCE: &str = declarations::SOURCE_VOCABULARY;
 
 fn ty(t: &Ty) -> Value {
     match t {
@@ -51,7 +50,8 @@ fn docs(attrs: &[syn::Attribute]) -> String {
 }
 fn schema() -> Value {
     // Source is read first so the normalized Card/Ability/etc. definitions win.
-    let mut schema = Schema::from_sources(&declarations::authoring_texts()).unwrap();
+    let sources = declarations::authoring_texts();
+    let mut schema = Schema::from_sources(&sources).unwrap();
     let mut annotations = BTreeMap::new();
     // Mechanic is macro-generated in ir.rs; use its compiled registry rather
     // than maintaining a second list or guessing at macro expansion.
@@ -77,23 +77,9 @@ fn schema() -> Value {
             variants: mechanics,
         },
     );
-    for (is_source, source) in std::iter::once((true, SOURCE))
-        .chain(declarations::SOURCES.iter().map(|source| (false, source.text))) {
+    for source in sources {
         for item in syn::parse_file(source).unwrap().items {
             if let syn::Item::Enum(e) = item {
-                if is_source
-                    && ![
-                        "CardType",
-                        "CreatureType",
-                        "SubType",
-                        "SuperType",
-                        "LandType",
-                        "ArtifactType",
-                    ]
-                    .contains(&e.ident.to_string().as_str())
-                {
-                    continue;
-                }
                 for v in e.variants {
                     let mut wire = v.ident.to_string();
                     for a in &v.attrs {
@@ -169,7 +155,36 @@ fn schema() -> Value {
         };
         types.insert(name, value);
     }
-    json!({"version":oracle_ir_contract::ir::SCHEMA_VERSION,"types":types,"authoring":oracle_ir_contract::human::editor_metadata()})
+    json!({"version":oracle_ir_contract::ir::SCHEMA_VERSION,"types":types,"authoring":editor_metadata()})
+}
+
+fn editor_metadata() -> Value {
+    let mut metadata = oracle_ir_contract::human::editor_metadata();
+    // Classify current typed actions whose labels still use the contract's
+    // fallback category. The names and wire forms come from the contract.
+    for (category, actions) in [
+        ("Damage & life", &["RemoveMarkedDamage"][..]),
+        ("Objects & movement", &["ChangeZone"]),
+        ("Triggers & replacements", &["CreateTriggerRule"]),
+        ("Counters & changes", &["GrantSubtypeSetsWhileCounter"]),
+        ("Mana & casting", &["ActivateMatchingAbilitiesInResolution", "GainPrintedResource"]),
+        ("Cards & libraries", &["ExileLibraryUntil", "GiftOutsideCard", "SearchForFavoriteArt"]),
+        ("Choices & values", &[
+            "ChooseFavoriteArt", "ChooseOracleDefinitionAtRandom", "ChoosePlaneAffiliations",
+            "ChooseRevealThenJoinPlaneAffiliations", "CollectPlayerSuggestions",
+        ]),
+        ("Game & keyword actions", &[
+            "BecomeHeadChef", "ClashEachOpponent", "CopyOracleDefinition",
+            "DraftExternalLoyaltyAbilities", "JoinRavnicanGuildFromEventSpell",
+            "PerformPhysicalAction", "PlanarRevealAndPlaneswalk", "PlaneswalkToSearchedPlane",
+            "SearchPlanarDeck", "ShufflePlanarDeck", "StartSubgame",
+        ]),
+    ] {
+        for action in actions {
+            metadata["actions"][action]["category"] = json!(category);
+        }
+    }
+    metadata
 }
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -188,7 +203,8 @@ fn main() -> Result<()> {
         let value = value.get("card").unwrap_or(&value);
         let card: oracle_ir_contract::ir::UnifiedCard = serde_json::from_value(value.clone())?;
         if serde_json::to_value(&card)? != *value { return Err(format!("row {} has unknown or missing fields", index + 1).into()); }
-        oracle_ir_contract::validate::unified(&card)?;
+        oracle_ir_contract::validate::unified(&card)
+            .map_err(|error| format!("catalog row {}: {error}", index + 1))?;
         data.push_str(&serde_json::to_string(&card)?);
         data.push('\n');
     }

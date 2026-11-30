@@ -3,13 +3,18 @@ set -euo pipefail
 web_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "$web_dir/.." && pwd)"
 build_dir="${ORACLE_BLOCKS_BUILD:-$repo_dir/build}"
-catalog="${ORACLE_BLOCKS_CATALOG:-$build_dir/cards-input.jsonl}"
 output_file="${1:-$build_dir/index.html}"
 mkdir -p "$build_dir"
 export RUST_MIN_STACK=67108864
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}"
-if [[ ! -f "$catalog" ]]; then
-    python3 "$repo_dir/tools/catalog.py" fetch "$catalog"
+if [[ -n "${ORACLE_BLOCKS_CATALOG:-}" ]]; then
+    catalog="$ORACLE_BLOCKS_CATALOG"
+else
+    checksum="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sha256"])' "$repo_dir/catalog.lock.json")"
+    catalog="$build_dir/cards-$checksum.jsonl"
+    if [[ ! -f "$catalog" ]]; then
+        python3 "$repo_dir/tools/catalog.py" fetch "$catalog"
+    fi
 fi
 cargo build --locked --manifest-path "$repo_dir/Cargo.toml" -p oracle-blocks-wasm --features oracle-text --release --target wasm32-unknown-unknown
 cargo run --locked --manifest-path "$repo_dir/Cargo.toml" -p oracle-blocks-catalog -- "$catalog" "$build_dir"

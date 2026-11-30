@@ -1,9 +1,10 @@
 /* Compact control blocks retain the exact instruction/operation boundaries. */
 'use strict';
 function createFlowView(api) {
-  const instructionFamilies=[['If','Optional'],['ChooseOne'],['ForEachObject','ForEachPlayer'],['Repeatable','RepeatableWithLimit'],['Group']];
+  const playerLoops=['ForEachPlayer','ForEachPlayerInTurnOrder','ForEachPlayerInChosenOrder'];
+  const instructionFamilies=[['If','Optional'],['ChooseOne'],['ForEachObject',...playerLoops],['Repeatable','RepeatableWithLimit'],['Group']];
   const values=['BindValue','NoteObjects','JoinResults'];
-  const labels={If:'If',Optional:'May do',ChooseOne:'Choose one option',ForEachObject:'For each object',ForEachPlayer:'For each player',Repeatable:'Repeatable process',RepeatableWithLimit:'Repeatable process · capped',Group:'Sequence',RepeatProcess:'Run this process again',BindValue:'Remember number',NoteObjects:'Remember objects',JoinResults:'Combine saved results',Together:'Together · one result',InOrder:'In order · one result',Repeat:'Repeat action'};
+  const labels={If:'If',Optional:'May do',ChooseOne:'Choose one option',ForEachObject:'For each object',ForEachPlayer:'For each player',ForEachPlayerInTurnOrder:'For each player in turn order',ForEachPlayerInChosenOrder:'For each player in a chosen order',Repeatable:'Repeatable process',RepeatableWithLimit:'Repeatable process · capped',Group:'Sequence',RepeatProcess:'Run this process again',BindValue:'Remember number',NoteObjects:'Remember objects',JoinResults:'Combine saved results',Together:'Together · one result',InOrder:'In order · one result',Repeat:'Repeat action'};
   function variants(s,d){
     if(s.ty.named==='Instruction'&&s.pr!=='effect'){const family=instructionFamilies.find(f=>f.includes(s.variant));if(family)return d.variants.filter(v=>family.includes(v.wire));}
     if(s.pr==='effect'&&api.actions[s.op]?.control){const family=values.includes(s.op)?values:s.op==='RepeatProcess'?['RepeatProcess']:Object.keys(api.actions).filter(n=>api.actions[n].control&&!values.includes(n)&&n!=='RepeatProcess');return d.variants.filter(v=>family.includes(v.wire));}
@@ -17,7 +18,7 @@ function createFlowView(api) {
       if(p.key==='F_condition')p={...p,label:''};
       if(['F_objects','F_players','F_amount'].includes(p.key))p={...p,label:p.key==='F_amount'?'maximum runs':''};
       if(p.ty.named==='Program')p={...p,label:p.key==='F_then'?'then':p.key==='F_otherwise'?'otherwise':'do'};
-      if(p.key==='F_decider')p={...p,label:'chosen by'};
+      if(p.key==='F_decider'||p.key==='F_chooser')p={...p,label:'chosen by'};
     }
     if(s.ty.named==='Condition'&&s.variant==='Compare')p={...p,label:''};
     return p;
@@ -30,7 +31,7 @@ function createFlowView(api) {
     if(name==='ChooseOne')args.options=[{instructions:[]},{instructions:[]}];
     if(name==='If')args.condition={kind:'Compare',args:{left:{kind:'Constant',args:1},test:{kind:'Compare',args:{comparison:'Equal',value:{kind:'Constant',args:1}}}}};
     if(name==='ForEachObject')args.objects={kind:'Zone',args:{scope:{Shared:'Battlefield'},kind:'Permanent',filter:{kind:'AllOf',args:[{kind:'CardType',args:'Creature'},{kind:'ControlledBy',args:{kind:'One',args:{kind:'AbilityController'}}}]}}};
-    if(name==='ForEachPlayer')args.players={kind:'All'};
+    if(playerLoops.includes(name))args.players={kind:'All'};
     if(name==='RepeatableWithLimit')args.amount={kind:'Constant',args:2};
     return value;
   }

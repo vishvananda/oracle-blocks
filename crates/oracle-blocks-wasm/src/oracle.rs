@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub fn oracle_status() -> String {
-    json!({"available":cfg!(feature="oracle-text"),"grammar":"0.2.1"}).to_string()
+    json!({"available":cfg!(feature="oracle-text"),"grammar":"0.9.0"}).to_string()
 }
 
 #[cfg(feature = "oracle-text")]
@@ -110,8 +110,9 @@ pub fn ir_to_oracle(input: &str) -> String {
 mod tests {
     use super::*;
     fn input() -> Value {
-        json!({"schema_version":191,"layout":"Card","data":[],"faces":[{
-            "schema_version":191,"name":"Test Bolt","characteristics":{
+        let schema = oracle_ir_contract::ir::SCHEMA_VERSION;
+        json!({"schema_version":schema,"layout":"Card","data":[],"faces":[{
+            "schema_version":schema,"name":"Test Bolt","characteristics":{
                 "supertypes":[],"card_types":["Instant"],"subtypes":[],"mana_cost":[],
                 "color_indicator":[],"power_toughness":null,"loyalty":null,"defense":null},"abilities":[]}]})
     }

@@ -16,7 +16,7 @@ function createNamedAbilities({abilityValue,actionValue,clone,same}) {
   }
   function crew() {
     const a=abilityValue('Activated');a.args.origin='Crew';
-    a.args.cost.parts=[{Constrained:{part:{ChangeTapState:{selections:[{objects:{kind:'Zone',args:{scope:{Shared:'Battlefield'},kind:'Permanent',filter:{kind:'AllOf',args:[{kind:'CardType',args:'Creature'},{kind:'Not',args:{kind:'Tapped'}},{kind:'ControlledBy',args:{kind:'One',args:you}},{kind:'Not',args:{kind:'SameObject',args:source}}]}}},choose:'AnyNumber'}],tapped:true,symbol:false}},constraints:[{TotalProperty:{property:'Power',comparison:'GreaterOrEqual',amount:constant(1)}}]}}];
+    a.args.cost.parts=[{Constrained:{part:{ChangeTapState:{selections:[{objects:{kind:'Zone',args:{scope:{Shared:'Battlefield'},kind:'Permanent',filter:{kind:'AllOf',args:[{kind:'CardType',args:'Creature'},{kind:'ControlledBy',args:{kind:'One',args:you}},{kind:'Not',args:{kind:'SameObject',args:source}},{kind:'Not',args:{kind:'Tapped'}}]}}},choose:'AnyNumber'}],tapped:true,symbol:false}},constraints:[{TotalProperty:{property:'Power',comparison:'GreaterOrEqual',amount:constant(1)}}]}}];
     a.args.body.instructions=[actionValue('CreateContinuousEffect',{source,affected:{Objects:one},changes:[{kind:'AddCardType',args:'Artifact'},{kind:'AddCardType',args:'Creature'}],duration:'EndOfTurn',evaluation:'Snapshot'})];return a;
   }
   function unscoped(a){while(a&&['Scoped','WithPresentation'].includes(a.kind))a=a.args.ability;return a;}

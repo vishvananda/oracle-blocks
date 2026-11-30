@@ -295,6 +295,7 @@
     return Object.fromEntries(f.items.map((_,i)=>[`${prefix}ARG_${i}`,f.items.length===1?a:a[i]]));
   }
   function childValues(t,value,state) {
+    if(state.reminderPresentation!==undefined)value=value.args.ability;
     if(state.sourceScope)value=value.args.ability;
     if(state.valueList!==undefined)return valueView.listValues(state,value);
     if(state.pr==='literal')return {VALUE:value};
@@ -319,6 +320,9 @@
     return head;
   }
   function toBlock(t,value,outline=false,override={}) {
+    if(t.named==='Ability'&&value.kind==='WithPresentation'&&value.args.label===null&&
+      value.args.ability.kind!=='WithPresentation'&&override.reminderPresentation===undefined)
+      return toBlock(t,value.args.ability,outline,{...override,reminderPresentation:value.args.reminder});
     const peeled=projections.peel(t,value);if(peeled)return toBlock(peeled.ty,peeled.value,outline,override);
     const state=stateFor(t,value),values=childValues(t,value,state);
     state.inline={};
@@ -878,7 +882,11 @@
     if(state.cardSections)values.F_abilities=sections.entries(b).map(e=>sections.wire(fromBlock(e.block),e.section,state.cardMain));
     const value=assemble(state,values);return expected?projections.coerce(t,expected,value):value;
   }
-  function scopeValue(state,value){return state.sourceScope?{kind:'Scoped',args:{zones:clone(state.sourceScope),condition:null,ability:value}}:value;}
+  function scopeValue(state,value){
+    if(state.sourceScope)value={kind:'Scoped',args:{zones:clone(state.sourceScope),condition:null,ability:value}};
+    if(state.reminderPresentation!==undefined)value={kind:'WithPresentation',args:{ability:value,label:null,reminder:state.reminderPresentation}};
+    return value;
+  }
   function assemble(state,values) {
     const t=state.ty,d=descriptor(t);
     if(state.valueList!==undefined)return valueView.listValue(state,values);

@@ -14,7 +14,7 @@ wording as the output of edited blocks.
 
 ## Build and run
 
-Requirements: stable Rust, Python 3, Node.js for browser tests, the
+Requirements: stable Rust, Python 3.11+, Node.js for browser tests, the
 `wasm32-unknown-unknown` target and `wasm-bindgen-cli` **0.2.127**.
 
 ```sh
@@ -31,8 +31,14 @@ loads lazily in the validation worker. The browser keeps integer fields exactly,
 including values outside JavaScript's safe-number range.
 
 The default build fetches a checksum-pinned catalog release using
-`catalog.lock.json`. The catalog contains 33,529 card records, including
-multi-face cards, and is distributed as a GitHub release asset.
+`catalog.lock.json`. The catalog contains 34,023 records assembled from the
+published Oracle Grammar 0.9.0 face bundle. Assembly uses the release's source
+record and face identities to preserve complete multi-face cards and layouts.
+
+To prepare a catalog from a downloaded face release, run
+`python3 tools/catalog.py assemble BUNDLE_DIR cards.jsonl --manifest-sha256 SHA256`
+with the manifest SHA-256 from the release. Compress the JSONL with
+`gzip -n -9 -c cards.jsonl > cards.jsonl.gz` before publishing the catalog asset.
 
 Set `ORACLE_BLOCKS_CATALOG=/path/to/cards.jsonl` to build with another owned
 UnifiedCard JSONL export (or version-1 portable records with a `card` member).
@@ -58,8 +64,8 @@ standalone HTML and retains it as an artifact after these checks.
 
 ## AST and validation
 
-Oracle Blocks uses `oracle-ir-contract` 0.2.3 and `oracle-ir-grammar` 0.2.11
-from Oracle Grammar (schema 191). The catalog builder derives the block schema
+Oracle Blocks uses `oracle-ir-contract` 0.8.0 and `oracle-ir-grammar` 0.9.0
+from Oracle Grammar (schema 230). The catalog builder derives the block schema
 from the published Rust declarations. [Oracle Grammar](https://github.com/vishvananda/oracle-grammar) · [Editor design notes](web/README.md)
 
 ## License

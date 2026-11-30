@@ -11,7 +11,7 @@ function createBindingEditor(api) {
   function definition(b,p) {
     const s=b.state,o=owner(s),key=p.key.replace(/^(F_|O_|K_)/,'');
     return s.pr==='effect'&&p.key==='RESULT' || o==='Instruction::Effect'&&key==='result'
-      || o==='TargetSpec'&&key==='slot' || key==='binding'&&['Instruction::ForEachPlayer','Instruction::ForEachObject','Condition::ExistsPlayer','PlayerSet::Matching','SelectionStep'].includes(o);
+      || o==='TargetSpec'&&key==='slot' || key==='binding'&&['Instruction::ForEachPlayer','Instruction::ForEachPlayerInTurnOrder','Instruction::ForEachPlayerInChosenOrder','Instruction::ForEachObject','Condition::ExistsPlayer','PlayerSet::Matching','SelectionStep'].includes(o);
   }
   function typedIds(t,value,path,emit) {
     if(kinds[t.named]){emit(path,kinds[t.named],value);return;}
@@ -45,6 +45,7 @@ function createBindingEditor(api) {
   function partPath(s,p,path) {
     if(s.valueList!==undefined)return ptr(ptr(path,'args'),Number(p.key.slice(5)));
     if(s.pr==='count')return ptr(path,'args');
+    if(s.reminderPresentation!==undefined)path=ptr(ptr(path,'args'),'ability');
     if(s.sourceScope)path=ptr(ptr(path,'args'),'ability');
     if(s.pr==='literal'||api.scalar(s.ty))return path;
     if(s.pr==='single')return p.key==='ROOT_schema'?ptr(path,'schema_version'):p.key==='ROOT_layout'?ptr(path,'layout'):p.key==='ROOT_data'?ptr(path,'data'):ptr(ptr(ptr(path,'faces'),0),p.key.slice(2));
