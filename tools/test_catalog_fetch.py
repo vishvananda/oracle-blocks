@@ -23,6 +23,29 @@ class CatalogTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(catalog.catalog_records([record], iter(incomplete), 230))
 
+    def test_initiative_policy_preserves_dungeon_and_provider_identity(self):
+        record = {
+            'id': 'dungeon-record', 'name': 'Undercity // The Initiative',
+            'layout': 'double_faced_token',
+            'card_faces': [
+                {'name': 'Undercity', 'type_line': 'Dungeon — Undercity'},
+                {'name': 'The Initiative', 'type_line': 'Card'},
+            ],
+        }
+        row = {
+            'name': 'Undercity', 'schema_version': 239, 'status': 'unique',
+            'semantic_readings': 1,
+            'identity': {'record_index': 0, 'face_index': 0, 'provider_id': 'dungeon-record',
+                         'layout': record['layout'], 'record_name': record['name']},
+            'readings': [{'card': {'name': 'Undercity', 'schema_version': 239,
+                                   'characteristics': {'subtypes': ['Undercity']}}}],
+        }
+        assembled, = catalog.catalog_records([record], iter([row]), 239, omit_initiative_reminder=True)
+        self.assertEqual(assembled['layout'], 'Dungeon')
+        self.assertEqual([face['name'] for face in assembled['faces']], ['Undercity'])
+        with self.assertRaisesRegex(ValueError, 'Missing or misordered face'):
+            list(catalog.catalog_records([record], iter([row]), 239))
+
     def test_checksum_and_record_validation_precede_atomic_replacement(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);asset=root/'catalog.gz';destination=root/'nested/cards.jsonl'

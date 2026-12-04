@@ -14,7 +14,7 @@ let browser;
  await page.waitForFunction(()=>window.cardBlocks.valid()&&window.cardBlocks.generated().faces[0].name==='Keyword sockets');
  await page.evaluate(()=>{const b=window.cardBlocks.workspace.getAllBlocks(false).find(b=>b.state.ty.named==='KeywordAction'&&b.state.variant==='Incubate'),n=b.getInputTargetBlock('F_amount');if(!n.isShadow())throw Error('Incubate amount has no literal socket');n.setFieldValue('4','_VALUE');});
  await page.waitForFunction(()=>window.cardBlocks.valid()&&window.cardBlocks.generated().faces[0].abilities[0].args.body.instructions[1].args.operation.args.action.Incubate.amount.args===4);
- await page.evaluate(()=>{const b=window.cardBlocks.workspace.getAllBlocks(false).find(b=>b.state.ty.named==='KeywordAction'&&b.state.variant==='Amass');b.setFieldValue('Goblin','_F_creature_type');});
+ await page.evaluate(()=>{const b=window.cardBlocks.workspace.getAllBlocks(false).find(b=>b.state.ty.named==='KeywordAction'&&b.state.variant==='Amass');b.getInputTargetBlock('F_creature_type').setFieldValue('Goblin','VARIANT');});
  await page.waitForFunction(()=>window.cardBlocks.valid()&&window.cardBlocks.generated().faces[0].abilities[0].args.body.instructions[2].args.operation.args.action.Amass.creature_type==='Goblin');
  const before=await page.evaluate(()=>window.cardBlocks.encode(window.cardBlocks.generated()));
  await page.evaluate(async()=>{const d=window.cardBlocks,p=d.bindings.ports(d.workspace.getTopBlocks(false)[0]).find(p=>p.definition&&d.bindings.metadata(p)?.name==='size');await d.bindings.rename(d.bindings.metadata(p).key,'army_size');});

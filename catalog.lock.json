@@ -1,12 +1,12 @@
 {
   "format_version": 1,
-  "url": "https://github.com/vishvananda/oracle-blocks/releases/download/catalog-s230-grammar-090-r1/cards.jsonl.gz",
-  "sha256": "1dd75c62e41c1868c0899c372fbe1f9277942badb855fbef0da5591e6604aa64",
-  "records": 34023,
-  "schema_version": 230,
+  "url": "https://github.com/vishvananda/oracle-blocks/releases/download/catalog-s239-grammar-0180-r4/cards.jsonl.gz",
+  "sha256": "0fa1815b1010f18e1194799ed389fa437785ed744914ac2c563421e7bcb31b0a",
+  "records": 34030,
+  "schema_version": 239,
   "producer": "oracle-grammar",
-  "producer_commit": "4bd2eb5706c084995111832a8ceb4bc814aec01b",
+  "producer_commit": "b2bad48c9095c4fd8bf4003fc9b8f884885c946b",
   "source_sha256": "30f26d420de629a9c701e1ed5a6b3ebb72f19c1e32227036adadb8bee5b13e8e",
-  "face_release": "faces-oracle-20261126100203-s230-g0.9.0-r1",
-  "face_manifest_sha256": "21bdde31da4394ce45e5f02a56ce597c8c8dfddb7ae69d2d8ee9b9162605299d"
+  "face_release": "faces-oracle-20261126100203-s239-g0.18.0-r4",
+  "face_manifest_sha256": "dafac422162e0a8c53f951bc0e6762fdb8b0050b169a1408737ddc50505cd5fc"
 }

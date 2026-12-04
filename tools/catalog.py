@@ -40,6 +40,16 @@ def json_lines(path):
     with gzip.open(path, 'rt', encoding='utf-8') as stream:
         yield from map(json.loads, stream)
 
+def gameplay_faces(record, omit_initiative_reminder):
+    faces = record.get('card_faces', [record])
+    if not omit_initiative_reminder or record['name'] != 'Undercity // The Initiative':
+        return faces
+    if (record['layout'] != 'double_faced_token' or len(faces) != 2
+            or [(face['name'], face['type_line']) for face in faces]
+            != [('Undercity', 'Dungeon — Undercity'), ('The Initiative', 'Card')]):
+        raise ValueError('Unexpected provider layout for Undercity // The Initiative')
+    return faces[:1]
+
 def card_layout(record, faces):
     layout = record['layout']
     data = []
@@ -58,6 +68,8 @@ def card_layout(record, faces):
         return 'Ominous', data
     if layout in {'normal', 'saga', 'case', 'class', 'leveler', 'mutate', 'prototype'}:
         return 'Card', data
+    if layout == 'double_faced_token' and record['name'] == 'Undercity // The Initiative' and len(faces) == 1:
+        return 'Dungeon', data
     return {
         'adventure': 'Adventurer', 'conspiracy': 'Conspiracy', 'dungeon': 'Dungeon',
         'flip': 'Flip', 'modal_dfc': 'ModalDFC', 'planar': 'Planar', 'prepare': 'Preparer',
@@ -65,10 +77,10 @@ def card_layout(record, faces):
         'transform': 'Transforming', 'vanguard': 'Vanguard',
     }[layout], data
 
-def catalog_records(source, readings, epoch):
+def catalog_records(source, readings, epoch, *, omit_initiative_reminder=False):
     for record_index, record in enumerate(source):
         faces = []
-        for face_index, face in enumerate(record.get('card_faces', [record])):
+        for face_index, face in enumerate(gameplay_faces(record, omit_initiative_reminder)):
             row = next(readings, None)
             identity = {
                 'record_index': record_index, 'face_index': face_index,
@@ -120,7 +132,10 @@ def assemble(bundle, destination, manifest_sha256):
     count = 0
     def chunks():
         nonlocal count
-        for card in catalog_records(source, json_lines(faces_path), manifest['model']['schema_version']):
+        for card in catalog_records(
+            source, json_lines(faces_path), manifest['model']['schema_version'],
+            omit_initiative_reminder=population.get('omit_initiative_reminder', False),
+        ):
             count += 1
             yield (json.dumps(card, ensure_ascii=False, separators=(',', ':'))+'\n').encode()
         if not count:

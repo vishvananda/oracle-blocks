@@ -76,7 +76,7 @@ let browser,page;
   }
   return count;
  });
- assert.equal(actionCount,156);
+ assert.equal(actionCount,158);
  const wasmExamples=await page.evaluate(async()=>{
   const d=window.cardBlocks,names=['Cloudshift',"Conjurer's Closet",'Restoration Angel','Basalt Golem','Counterspell','Llanowar Elves','Fire // Ice','Delver of Secrets // Insectile Aberration','Jace, the Mind Sculptor','The Wandering Emperor','Brainstorm','Halfdane','Rolling Hamsphere','Knowledge Pool','Lagrella, the Magpie','Two-Headed Giant','Mana Clash'];
   for(const name of names){

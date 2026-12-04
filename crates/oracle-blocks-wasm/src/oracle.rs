@@ -5,13 +5,13 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub fn oracle_status() -> String {
-    json!({"available":cfg!(feature="oracle-text"),"grammar":"0.9.0"}).to_string()
+    json!({"available":cfg!(feature="oracle-text"),"grammar":"0.18.0"}).to_string()
 }
 
 #[cfg(feature = "oracle-text")]
 mod grammar {
     use super::*;
-    use oracle_ir_contract::{ir::UnifiedCard, validate};
+    use oracle_ir_contract::{ir::UnifiedCard, validate, value};
     use oracle_ir_grammar::engine::{CardReading, Engine};
     use std::cell::OnceCell;
 
@@ -26,7 +26,7 @@ mod grammar {
         })
     }
 
-    fn request(input: &str) -> Result<(Value, UnifiedCard), String> {
+    fn request(input: &str) -> Result<(value::Value, UnifiedCard), String> {
         let value = oracle_ir_contract::json_input::value(input)?;
         let card = super::super::check(value["ir"].as_str().ok_or("IR must be a JSON string")?)?;
         Ok((value, card))
@@ -51,7 +51,7 @@ mod grammar {
             let mut readings = Vec::new();
             for reading in parsed.readings {
                 let mut candidate = card.clone();
-                candidate.faces[index].abilities = serde_json::from_value(reading.abilities)
+                candidate.faces[index].abilities = value::from_value(&reading.abilities)
                     .map_err(|error| error.to_string())?;
                 validate::unified(&candidate)?;
                 readings.push(json!({"ir":serde_json::to_string(&candidate).map_err(|e|e.to_string())?,
@@ -69,10 +69,12 @@ mod grammar {
         with_engine(|engine| {
             let mut texts = Vec::new();
             for (index, face) in card.faces.iter().enumerate() {
-                let notes = request["notes"].get(index).cloned().unwrap_or(json!([]));
+                let notes = request["notes"].get(index)
+                    .map(|notes| value::from_value(notes).map_err(|e| e.to_string()))
+                    .transpose()?.unwrap_or_default();
                 let reading = CardReading {
-                    abilities: serde_json::to_value(&face.abilities).map_err(|e|e.to_string())?,
-                    notes: serde_json::from_value(notes).map_err(|e|e.to_string())?,
+                    abilities: value::to_value(&face.abilities).map_err(|e|e.to_string())?,
+                    notes,
                 };
                 // This API verifies generated wording by parsing it back against
                 // the current operands. Unsupported printing is a real refusal.

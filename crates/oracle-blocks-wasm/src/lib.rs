@@ -1,14 +1,14 @@
 //! Browser entry point to the same validator used by native IR consumers.
-use oracle_ir_contract::{ir::UnifiedCard, validate};
-use serde_json::{json, Value};
+use oracle_ir_contract::{ir::UnifiedCard, validate, value};
+use serde_json::json;
 use wasm_bindgen::prelude::*;
 mod oracle;
 pub use oracle::{ir_to_oracle, oracle_to_ir, oracle_status};
 
 fn check(input: &str) -> Result<UnifiedCard, String> {
     let value = oracle_ir_contract::json_input::value(input)?;
-    let card: UnifiedCard = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
-    if serde_json::to_value(&card).map_err(|e| e.to_string())? != value {
+    let card: UnifiedCard = value::from_value(&value).map_err(|e| e.to_string())?;
+    if value::to_value(&card).map_err(|e| e.to_string())? != value {
         return Err(
             "The document has unknown or missing fields; import the exact Rust IR wire shape."
                 .into(),
@@ -19,15 +19,15 @@ fn check(input: &str) -> Result<UnifiedCard, String> {
         validate::card(face).map_err(|e| format!("{}: {e}", face.name))?;
     }
     // Layout metadata can also contain nested abilities and unreduced forms.
-    fn reduced(v: &Value) -> bool {
+    fn reduced(v: &value::Value) -> bool {
         match v {
-            Value::Object(v) => {
+            value::Value::Object(v) => {
                 !(v.contains_key("source_type")
                     && v.contains_key("form")
                     && v.contains_key("operands"))
                     && v.values().all(reduced)
             }
-            Value::Array(v) => v.iter().all(reduced),
+            value::Value::Array(v) => v.iter().all(reduced),
             _ => true,
         }
     }
@@ -109,6 +109,7 @@ pub fn format_card_document(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
     fn blank() -> Value {
         json!({"schema_version":oracle_ir_contract::ir::SCHEMA_VERSION,"layout":"Card","data":[],"faces":[{
             "schema_version":oracle_ir_contract::ir::SCHEMA_VERSION,"name":"New card",

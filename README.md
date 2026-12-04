@@ -31,8 +31,8 @@ loads lazily in the validation worker. The browser keeps integer fields exactly,
 including values outside JavaScript's safe-number range.
 
 The default build fetches a checksum-pinned catalog release using
-`catalog.lock.json`. The catalog contains 34,023 records assembled from the
-published Oracle Grammar 0.9.0 face bundle. Assembly uses the release's source
+`catalog.lock.json`. The catalog contains 34,030 records assembled from the
+published Oracle Grammar 0.18.0 face bundle. Assembly uses the release's source
 record and face identities to preserve complete multi-face cards and layouts.
 
 To prepare a catalog from a downloaded face release, run
@@ -64,8 +64,8 @@ standalone HTML and retains it as an artifact after these checks.
 
 ## AST and validation
 
-Oracle Blocks uses `oracle-ir-contract` 0.8.0 and `oracle-ir-grammar` 0.9.0
-from Oracle Grammar (schema 230). The catalog builder derives the block schema
+Oracle Blocks uses `oracle-ir-contract` 0.16.1 and `oracle-ir-grammar` 0.18.0
+from Oracle Grammar (schema 239). The catalog builder derives the block schema
 from the published Rust declarations. [Oracle Grammar](https://github.com/vishvananda/oracle-grammar) · [Editor design notes](web/README.md)
 
 ## License

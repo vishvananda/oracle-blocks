@@ -1,6 +1,6 @@
 //! Build static demo inputs from the actual Rust model and checked-in corpus.
 use oracle_ir_contract::{
-    ir_schema::{Fields, Schema, Ty, TypeDef},
+    ir_schema::{Fields, Schema, Ty, TypeDef}, value,
 };
 use serde_json::{json, Value};
 use std::{
@@ -159,17 +159,19 @@ fn schema() -> Value {
 }
 
 fn editor_metadata() -> Value {
-    let mut metadata = oracle_ir_contract::human::editor_metadata();
+    let mut metadata = serde_json::to_value(oracle_ir_contract::human::editor_metadata()).unwrap();
     // Classify current typed actions whose labels still use the contract's
     // fallback category. The names and wire forms come from the contract.
     for (category, actions) in [
         ("Damage & life", &["RemoveMarkedDamage"][..]),
-        ("Objects & movement", &["ChangeZone"]),
+        ("Objects & movement", &["AssignOwner"]),
+        ("Results & receipts", &["NotePlayerFor"]),
         ("Triggers & replacements", &["CreateTriggerRule"]),
         ("Counters & changes", &["GrantSubtypeSetsWhileCounter"]),
         ("Mana & casting", &["ActivateMatchingAbilitiesInResolution", "GainPrintedResource"]),
         ("Cards & libraries", &["ExileLibraryUntil", "GiftOutsideCard", "SearchForFavoriteArt"]),
         ("Choices & values", &[
+            "AllocateObjectPayments", "BatchOptionalPayments", "FirstWillingPayment",
             "ChooseFavoriteArt", "ChooseOracleDefinitionAtRandom", "ChoosePlaneAffiliations",
             "ChooseRevealThenJoinPlaneAffiliations", "CollectPlayerSuggestions",
         ]),
@@ -201,8 +203,8 @@ fn main() -> Result<()> {
     for (index, line) in std::io::BufReader::new(std::fs::File::open(&args[0])?).lines().enumerate() {
         let value = oracle_ir_contract::json_input::value(&line?)?;
         let value = value.get("card").unwrap_or(&value);
-        let card: oracle_ir_contract::ir::UnifiedCard = serde_json::from_value(value.clone())?;
-        if serde_json::to_value(&card)? != *value { return Err(format!("row {} has unknown or missing fields", index + 1).into()); }
+        let card: oracle_ir_contract::ir::UnifiedCard = value::from_value(value)?;
+        if value::to_value(&card)? != *value { return Err(format!("row {} has unknown or missing fields", index + 1).into()); }
         oracle_ir_contract::validate::unified(&card)
             .map_err(|error| format!("catalog row {}: {error}", index + 1))?;
         data.push_str(&serde_json::to_string(&card)?);
@@ -228,7 +230,7 @@ mod tests {
             .as_array()
             .unwrap()
             .iter()
-            .any(|v| v["name"] == "DraftChangeZone" && v["wire"] == "ChangeZone"));
+            .any(|v| v["name"] == "WithSelections" && v["wire"] == "WithSelections"));
         assert_eq!(s["types"]["UnifiedCard"]["fields"]["kind"], "record");
     }
 }
