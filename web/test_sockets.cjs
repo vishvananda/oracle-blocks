@@ -74,17 +74,17 @@ let browser,page;
  await page.waitForFunction(()=>window.cardBlocks.valid()&&window.cardBlocks.generated().faces[0].abilities[0].args.body.instructions[0].args.operation.args.players.kind==='Union');
  await page.evaluate(()=>window.cardBlocks.workspace.getAllBlocks(false).find(b=>b.state.op==='Draw').getInputTargetBlock('O_players').dispose(false));
  await page.waitForFunction(()=>window.cardBlocks.valid()&&window.cardBlocks.generated().faces[0].abilities[0].args.body.instructions[0].args.operation.args.players.kind==='One');
- const old=require('./fixtures/workspace-v3.json');
- const migrated=await page.evaluate(async old=>{
-  const d=window.cardBlocks;if(old.workspace.schema===d.schema.version)d.restore(old.workspace);else await d.migrateWorkspace(old.workspace);
-  return {ir:d.generated(),presentation:d.savedWorkspace().presentation,
+ const restored=await page.evaluate(()=>{
+  const d=window.cardBlocks,before=d.encode(d.generated()),saved=d.savedWorkspace();
+  saved.model='previous-ui-model';
+  d.restore(saved);
+  return {unchanged:d.encode(d.generated())===before,
    shadow:d.workspace.getAllBlocks(false).find(b=>b.state.op==='Draw').getInputTargetBlock('O_amount').isShadow()};
- },old);
- const upgraded=await page.evaluate(ir=>window.cardBlocks.migrateIR(window.cardBlocks.encode(ir)),old.ir);
- assert.equal(upgraded.valid,true);assert.deepEqual(migrated.ir,JSON.parse(upgraded.ir));assert.equal(migrated.presentation,6);assert.equal(migrated.shadow,true);
+ });
+ assert.deepEqual(restored,{unchanged:true,shadow:true});
  await page.waitForFunction(()=>window.cardBlocks.valid());
  assert.deepEqual(errors,[]);
  await page.screenshot({path:process.env.BLOCKLY_SCREENSHOT||'/tmp/typed-sockets.png',fullPage:true});
- console.log(JSON.stringify({literalEditing:true,realToolboxDrag:true,typedSockets:true,restoreLiteral:true,playerExpressions:true,undoRedo:true,persistence:true,legacyMigration:true,rebuildValues:true,errors},null,2));
+ console.log(JSON.stringify({literalEditing:true,realToolboxDrag:true,typedSockets:true,restoreLiteral:true,playerExpressions:true,undoRedo:true,persistence:true,rebuildValues:true,errors},null,2));
  await browser.close();
 })().catch(async e=>{console.error(e);if(page)await page.screenshot({path:'/tmp/typed-sockets-failure.png'});if(browser)await browser.close();process.exitCode=1;});

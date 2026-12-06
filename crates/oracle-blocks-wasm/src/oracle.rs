@@ -5,7 +5,7 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub fn oracle_status() -> String {
-    json!({"available":cfg!(feature="oracle-text"),"grammar":"0.18.0"}).to_string()
+    json!({"available":cfg!(feature="oracle-text"),"grammar":env!("ORACLE_GRAMMAR_VERSION")}).to_string()
 }
 
 #[cfg(feature = "oracle-text")]

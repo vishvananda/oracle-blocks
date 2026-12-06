@@ -4,9 +4,8 @@
 function createBindingEditor(api) {
   const kinds={TargetSlot:'Target',Slot:'Target',ResultId:'Result',LoopBinding:'Loop',Binding:'Loop',SelectionId:'Selection'};
   const clone=v=>structuredClone(v), ptr=(p,k)=>p+'/'+String(k).replace(/~/g,'~0').replace(/\//g,'~1');
-  const ordered=v=>Array.isArray(v)?v.map(ordered):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,ordered(v[k])])):v;
   const fresh=()=>Blockly.utils.idGenerator.genUid();
-  let accepted=null, acceptedIR=null, groupKeys=[], candidates=new Map(), knownKeys=new Set(), pendingEditor=null, legacyRestore=false;
+  let accepted=null, acceptedIR=null, groupKeys=[], candidates=new Map(), knownKeys=new Set(), pendingEditor=null;
   function owner(s) {return s.pr==='effect'?'Operation::'+s.op:s.pr==='keyword'?'Keyword::'+s.keyword:s.variant?s.ty.named+'::'+s.variant:s.ty.named;}
   function definition(b,p) {
     const s=b.state,o=owner(s),key=p.key.replace(/^(F_|O_|K_)/,'');
@@ -99,31 +98,6 @@ function createBindingEditor(api) {
     const byPath=new Map(ports(root).map(p=>[p.path,p])), keys=doc.bindings.map((_,i)=>retainedKeys[i]||fresh());
     for(const use of doc.uses){const p=byPath.get(use.path),b=doc.bindings[use.binding];if(!p||p.kind!==b.kind)throw Error('The block codec has no binding port for '+use.path);assign(p,{...bindingMetadata(doc,keys,use.binding),qualified:!!use.qualified});}
   }
-  function captureDocument(root,ir,version=2) {
-    const list=ports(root,ir);
-    if(!list.some(p=>metadata(p)))return null;
-    const doc={version,card:ir,bindings:[],uses:[]},indices=new Map(),saved=[],keys=[];
-    for(const p of list) {
-      const m=metadata(p);if(!m?.key||m.kind!==p.kind)throw Error('Saved names are incomplete; retain the original workspace before repairing it.');
-      if(!indices.has(m.key)) {
-        indices.set(m.key,doc.bindings.length);keys.push(m.key);saved.push(m);
-        const b={kind:m.kind,scope:m.scope,name:m.name,explicit:!!m.explicit};
-        if(version===2&&m.scope_name)b.scope_name=m.scope_name;
-        doc.bindings.push(b);
-      }else {
-        const prior=saved[indices.get(m.key)];
-        if(prior.kind!==m.kind||prior.scope!==m.scope||prior.name!==m.name||!!prior.explicit!==!!m.explicit||version===2&&(prior.scope_name!==m.scope_name||JSON.stringify(prior.alternatives||[])!==JSON.stringify(m.alternatives||[])))throw Error('A saved binding has conflicting names or scope metadata.');
-      }
-      const use={path:p.path,binding:indices.get(m.key)};
-      if(version===2&&m.qualified)use.qualified=true;doc.uses.push(use);
-    }
-    if(version===2)saved.forEach((m,i)=>{
-      if(m.alternatives?.length)doc.bindings[i].members=m.alternatives.map(a=>{
-        const index=indices.get(a.key);if(index===undefined)throw Error('A saved receipt group is missing its declaration.');return index;
-      });
-    });
-    return {document:doc,keys};
-  }
   function bindingMetadata(doc,keys,index) {
     const b=doc.bindings[index];return {...b,key:keys[index],alternatives:(b.members||[]).map(i=>({key:keys[i],scope:doc.bindings[i].scope_name}))};
   }
@@ -159,18 +133,6 @@ function createBindingEditor(api) {
   async function check(ir,revision) {
     const described=await api.request('describeBindings',ir);if(!described.valid)throw Error(described.error);
     if(revision!==api.revision())return null;
-    if(legacyRestore) {
-      const doc={version:1,card:api.parse(ir),bindings:[],uses:[]},indices=new Map();
-      for(const port of currentPorts()) {
-        const m=metadata(port);if(!m)continue;
-        if(!indices.has(m.key)){indices.set(m.key,doc.bindings.length);doc.bindings.push({kind:m.kind,scope:m.scope,name:m.name,explicit:!!m.explicit});}
-        doc.uses.push({path:port.path,binding:indices.get(m.key)});
-      }
-      const migrated=await api.request('formatDocument',api.encode(doc));if(revision!==api.revision())return null;
-      if(!migrated.valid)throw Error('Saved names could not be upgraded: '+migrated.error);
-      const upgraded=api.parse(migrated.document);if(api.encode(ordered(upgraded.card))!==api.encode(ordered(api.parse(ir))))throw Error('Authoring migration changed compiler IR.');
-      attach(root(),upgraded);legacyRestore=false;api.migrationFinished();
-    }
     const state=merge(api.parse(described.document),currentPorts()),formatted=await api.request('formatDocument',api.encode(state.doc));
     if(revision!==api.revision())return null;
     if(!formatted.valid)throw Error(formatted.error);
@@ -269,5 +231,5 @@ function createBindingEditor(api) {
     }
     for(const p of all)if(selected.has(p.block.id)){const m=metadata(p),copy=m&&copies.get(m.key);if(copy){p.set(copy.id);p.id=copy.id;assign(p,copy);}}
   }
-  return {ports,localPorts,attach,captureDocument,transfer,check,document:documentNow,rename,choose,options,refresh,showNumeric,promote,canPromote,created,metadata,legacy(){legacyRestore=true;},reset(){accepted=null;acceptedIR=null;groupKeys=[];candidates.clear();knownKeys.clear();pendingEditor=null;legacyRestore=false;}};
+  return {ports,localPorts,attach,transfer,check,document:documentNow,rename,choose,options,refresh,showNumeric,promote,canPromote,created,metadata,reset(){accepted=null;acceptedIR=null;groupKeys=[];candidates.clear();knownKeys.clear();pendingEditor=null;}};
 }

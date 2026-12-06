@@ -2,7 +2,7 @@
 'use strict';
 (async () => {
   const payload = JSON.parse(document.getElementById('demo-payload').textContent);
-  let types=payload.schema.types;
+  const types=payload.schema.types;
   const schema = payload.schema, authoring = schema.authoring, $ = id => document.getElementById(id);
   const clone = v => structuredClone(v), typeKey = t => JSON.stringify(t);
   const sections=createCardSections();
@@ -1125,7 +1125,6 @@
     else if(m.describeBindings!==undefined)self.postMessage({id:m.id,result:JSON.parse(wasm_bindgen.describe_card_bindings(m.describeBindings))});
     else if(m.formatDocument!==undefined)self.postMessage({id:m.id,result:JSON.parse(wasm_bindgen.format_card_document(m.formatDocument))});
     else if(m.formatCode!==undefined)self.postMessage({id:m.id,result:JSON.parse(wasm_bindgen.format_card_code(m.formatCode))});
-    else if(m.migrateIR!==undefined)self.postMessage({id:m.id,result:JSON.parse(wasm_bindgen.migrate_ir(m.migrateIR))});
     else if(m.parseCode!==undefined)self.postMessage({id:m.id,result:JSON.parse(wasm_bindgen.parse_card_code(m.parseCode))});
     else self.postMessage({id:m.id,result:JSON.parse(wasm_bindgen.validate_ir(m.ir))});
   }catch(e){self.postMessage({id:m.id,error:String(e)});}};`;
@@ -1194,7 +1193,7 @@
     loadIR(parseExact(reading.ir));oracleNotes=notes;oracleNotes[face]=reading.notes;$('oracle-dialog').close();
   };
   bindingEditor=createBindingEditor({sectionEntries:sections.entries,types,parts,scalar,descriptor,variantFor,viewVariant,childValues,fromBlock,pickerValue,
-    unwrapConnection:projections.unwrap,workspace:()=>workspace,generated,revision:()=>revision,request:codeRequest,parse:parseExact,encode,notice,remember,changed,migrationFinished:()=>{preserveSavedDraft=false;}});
+    unwrapConnection:projections.unwrap,workspace:()=>workspace,generated,revision:()=>revision,request:codeRequest,parse:parseExact,encode,notice,remember,changed});
   async function refreshCode(){
     if(!lastValid||codeDirty||lastHuman===null)return;
     $('human-editor').value=lastHuman;$('code-status').textContent='Checked by Rust · edit and apply to update blocks';
@@ -1287,35 +1286,17 @@
     install({blocks:{languageVersion:0,blocks:[{...block,x:40,y:40}]}});
   }
   function savedWorkspace() { return {format:'mtgish.blockly.workspace.v1',presentation:6,schema:schema.version,model:payload.model,workspace:Blockly.serialization.workspaces.save(workspace)}; }
-  function decodeWorkspace(value,model=schema,captureNames=false) {
-    const nodes=value.workspace?.blocks?.blocks;
-    if(nodes?.length!==1)throw Error('Keep exactly one complete card record before migration.');
-    // Decoding is synchronous and uses fake blocks only. Restore the editor's
-    // current descriptor table before loading or rendering any real blocks.
-    const current=types;
-    try {
-      types=model.types;
-      const root=fakeBlock(nodes[0]),ir=fromBlock(root);
-      return captureNames?{ir,names:bindingEditor.captureDocument(root,ir,(value.presentation??1)<6?1:2)}:ir;
-    }finally{types=current;}
-  }
-  async function migrateWorkspace(value) {
-    const sequence=loadSequence,before=JSON.stringify(Blockly.serialization.workspaces.save(workspace));
-    localStorage.setItem('mtgish.blockly.before-schema-upgrade',JSON.stringify(value));
-    const legacy=payload.legacy_models[String(value.schema)];
-    if(!legacy)throw Error('Unsupported saved-workspace schema '+value.schema);
-    if((value.presentation??1)<6)localStorage.setItem('mtgish.blockly.before-authoring-v6',JSON.stringify(value));
-    const decoded=decodeWorkspace(value,legacy,true),r=decoded.names?await codeRequest('formatDocument',encode(decoded.names.document)):await codeRequest('migrateIR',encode(decoded.ir));
-    if(!r.valid)throw Error(r.error);
-    if(sequence!==loadSequence||before!==JSON.stringify(Blockly.serialization.workspaces.save(workspace)))throw Error('The workspace changed while upgrading.');
-    if(decoded.names){const doc=parseExact(r.document);loadIR(doc.card,true,doc,decoded.names.keys);}
-    else loadIR(parseExact(r.ir));preserveSavedDraft=false;
-  }
   function restore(value) {
-    if(value.schema!==schema.version)throw Error('This workspace requires a schema upgrade; use Import.');
-    const presentation=value.presentation??1;
-    if(value.workspace?.blocks?.blocks?.length===1 && (presentation!==6||value.model!==payload.model)) {
-      try {const ir=decodeWorkspace(value),fresh=blockState({named:'UnifiedCard'},ir);bindingEditor.transfer(fakeBlock(value.workspace.blocks.blocks[0]),fakeBlock(fresh));localStorage.setItem('mtgish.blockly.before-authoring-v6',JSON.stringify(value));if(presentation<5)localStorage.setItem('mtgish.blockly.before-authoring-v5',JSON.stringify(value));if(presentation<4)localStorage.setItem('mtgish.blockly.before-authoring-v4',JSON.stringify(value));bindingEditor.reset();if(presentation<6){preserveSavedDraft=true;bindingEditor.legacy();}install({blocks:{languageVersion:0,blocks:[{...fresh,x:40,y:40}]}});return;}catch(_){}
+    if(value.schema!==schema.version)throw Error('Unsupported saved-workspace schema '+value.schema);
+    if(value.presentation!==6)throw Error('Unsupported workspace format.');
+    const nodes=value.workspace?.blocks?.blocks;
+    if(nodes?.length===1 && value.model!==payload.model) {
+      const before=fakeBlock(nodes[0]);
+      const fresh=blockState({named:'UnifiedCard'},fromBlock(before));
+      bindingEditor.transfer(before,fakeBlock(fresh));
+      bindingEditor.reset();
+      install({blocks:{languageVersion:0,blocks:[{...fresh,x:40,y:40}]}});
+      return;
     }
     install(value.workspace);
   }
@@ -1390,18 +1371,18 @@
       if(text.trimStart().startsWith('{'))value=parseExact(text);
       else {const r=await codeRequest('parseCode',text);if(!r.valid)throw Error(r.error);value=parseExact(r.ir);document=parseExact(r.document);}
       if(seq!==loadSequence)return;
-      if(value.format==='mtgish.blockly.workspace.v1') {if(value.schema===schema.version){restore(value);if((value.presentation??1)>=6)preserveSavedDraft=false;}else await migrateWorkspace(value);}
+      if(value.format==='mtgish.blockly.workspace.v1') {restore(value);preserveSavedDraft=false;}
       else if(document) {preserveSavedDraft=false;loadIR(value,true,document);}
-      else if([1,2].includes(value.version)&&value.card&&Array.isArray(value.bindings)) {const r=await codeRequest('formatDocument',encode(value));if(seq!==loadSequence)return;if(!r.valid)throw Error(r.error);const upgraded=parseExact(r.document);preserveSavedDraft=false;loadIR(upgraded.card,true,upgraded);}
-      else {const r=await codeRequest('migrateIR',encode(value));if(seq!==loadSequence)return;if(!r.valid)throw Error(r.error);preserveSavedDraft=false;loadIR(parseExact(r.ir));}
+      else if(value.card&&Array.isArray(value.bindings)) {const r=await codeRequest('formatDocument',encode(value));if(seq!==loadSequence)return;if(!r.valid)throw Error(r.error);const upgraded=parseExact(r.document);preserveSavedDraft=false;loadIR(upgraded.card,true,upgraded);}
+      else {const r=await codeRequest('ir',encode(value));if(seq!==loadSequence)return;if(!r.valid)throw Error(r.error);preserveSavedDraft=false;loadIR(parseExact(r.ir));}
       notice('Imported '+f.name);
     }catch(e){notice('Import failed: '+e.message);}finally{$('file').value='';}
   };
   searchCards();
   let restored=false;
-  try {const saved=JSON.parse(localStorage.getItem('mtgish.blockly.v1'));if(saved){if(saved.schema===schema.version)restore(saved);else await migrateWorkspace(saved);restored=true;}}catch(e){preserveSavedDraft=true;notice('Saved draft could not be upgraded; the original save is preserved. '+e.message);}
+  try {const saved=JSON.parse(localStorage.getItem('mtgish.blockly.v1'));if(saved){restore(saved);restored=true;}}catch(e){preserveSavedDraft=true;notice('Saved draft could not be opened. '+e.message);}
   if(!restored&&!workspace.getAllBlocks(false).length) await loadCard(payload.cards.find(c=>c.name==='Lightning Bolt')||payload.cards[0]);
   $('loading').classList.add('hidden');
   // Small public inspection surface also used by the browser regression suite.
-  window.cardBlocks={oracleParse:text=>codeRequest('oracleParse',text),oraclePrint:text=>codeRequest('oraclePrint',text),valueView,flowView,choiceView,projections,selectors:selectorEditor,namedAbilities,costs:costEditor,properties:propertyEditor,sections,addSection,removeSection,moveAbility,removeOption,workspace,bindings:bindingEditor,fakeBlock,schema,parseExact,encode,dump,fromBlock,blockState,loadIR,generated,blank,loadCard,shard,payload,types,parts,applyPresentation,setMode,addToFlow,abilityValue,actionValue,defaultValue,ready:()=>workerReady,valid:validCurrent,savedWorkspace,restore,validateTexts,describeBindings:text=>codeRequest('describeBindings',text),formatDocument:text=>codeRequest('formatDocument',text),formatCode:text=>codeRequest('formatCode',text),parseCode:text=>codeRequest('parseCode',text),migrateWorkspace,migrateIR:text=>codeRequest('migrateIR',text)};
+  window.cardBlocks={oracleParse:text=>codeRequest('oracleParse',text),oraclePrint:text=>codeRequest('oraclePrint',text),valueView,flowView,choiceView,projections,selectors:selectorEditor,namedAbilities,costs:costEditor,properties:propertyEditor,sections,addSection,removeSection,moveAbility,removeOption,workspace,bindings:bindingEditor,fakeBlock,schema,parseExact,encode,dump,fromBlock,blockState,loadIR,generated,blank,loadCard,shard,payload,types,parts,applyPresentation,setMode,addToFlow,abilityValue,actionValue,defaultValue,ready:()=>workerReady,valid:validCurrent,savedWorkspace,restore,validateTexts,describeBindings:text=>codeRequest('describeBindings',text),formatDocument:text=>codeRequest('formatDocument',text),formatCode:text=>codeRequest('formatCode',text),parseCode:text=>codeRequest('parseCode',text),validateIR:text=>codeRequest('ir',text)};
 })().catch(e=>{document.getElementById('loading').textContent='Could not start demo: '+e.message;console.error(e);});

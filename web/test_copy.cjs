@@ -1,5 +1,6 @@
-/* Typed copy editing and a real schema-180 save with names in a granted rule. */
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+/* Typed copy editing and named grants. */
+const assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const {checkNamedDocuments}=require('./check-named-documents.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 let browser;
 (async()=>{
@@ -26,29 +27,6 @@ let browser;
  assert.match(formatted,/SetPowerToughness/);assert.match(formatted,/BoundValue\(copy_size\)/);assert.doesNotMatch(formatted,/TokenCopyEffects|CopyEffects|family:/);
  const wrong=code.replace('size=BindValue{value:4}','size=DrawCards{players:You,amount:1}').replace('SetPowerToughness{power:3,toughness:BoundValue(size)}','Colors{mode:Set,colors:ManaFrom(size)}');
  const rejected=await page.evaluate(code=>window.cardBlocks.parseCode(code),wrong);assert.equal(rejected.valid,false);assert.match(rejected.error,/produced mana/);
- const old=require('./fixtures/workspace-v6-schema180-copy.json');
- const oldDoc=JSON.parse(fs.readFileSync(path.resolve(__dirname,'fixtures/copy_documents_v180.jsonl'),'utf8').split('\n')[0]);
- const expected=await page.evaluate(async doc=>{const d=window.cardBlocks,r=await d.formatDocument(d.encode(doc));if(!r.valid)throw Error(r.error);return d.parseExact(r.document);},oldDoc);
- function metadataKeys(node,out=new Set()) {for(const m of Object.values(node.extraState?.bindings||{}))out.add(m.key);for(const input of Object.values(node.inputs||{})){if(input.block)metadataKeys(input.block,out);if(input.shadow)metadataKeys(input.shadow,out);}if(node.next?.block)metadataKeys(node.next.block,out);return [...out].sort();}
- const oldKeys=metadataKeys(old.workspace.blocks.blocks[0]);
- async function checked() {
-  await page.waitForFunction(()=>window.cardBlocks.valid()&&window.cardBlocks.generated().faces[0].name==='Brenard, Ginger Sculptor'&&window.cardBlocks.bindings.document().bindings.some(b=>b.name==='retained_0'));
-  const actual=await page.evaluate(()=>{const d=window.cardBlocks;return {ir:d.encode(d.generated()),doc:d.bindings.document(),save:d.savedWorkspace(),backup:JSON.parse(localStorage.getItem('mtgish.blockly.before-schema-upgrade'))};});
-  assert.deepEqual(JSON.parse(actual.ir),expected.card);
-  const names=doc=>doc.bindings.map(b=>[b.kind,b.scope_name,b.name,b.explicit]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  assert.deepEqual(names(actual.doc),names(expected));assert.deepEqual(metadataKeys(actual.save.workspace.blocks.blocks[0]),oldKeys);
-  assert.equal(actual.save.schema,await page.evaluate(()=>window.cardBlocks.schema.version));assert.deepEqual(actual.backup,old);return actual;
- }
- await page.locator('#file').setInputFiles({name:'named-copy-workspace.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});
- await checked();
- await page.evaluate(old=>localStorage.setItem('mtgish.blockly.workspace.v1',JSON.stringify(old)),old);
- await page.reload();await checked();
- const current=await page.evaluate(()=>JSON.stringify(window.cardBlocks.savedWorkspace()));
- const broken=structuredClone(old);let forged=false;
- function corrupt(node) {if(node.extraState?.variant==='Term'&&node.fields?._F_family==='TokenCopyEffects'){node.fields._F_family='InventedCopyEffects';forged=true;return;}for(const input of Object.values(node.inputs||{})){if(input.block)corrupt(input.block);if(input.shadow)corrupt(input.shadow);}if(node.next?.block)corrupt(node.next.block);}
- corrupt(broken.workspace.blocks.blocks[0]);assert.ok(forged);
- const failure=await page.evaluate(async old=>{try{await window.cardBlocks.migrateWorkspace(old);return null;}catch(e){return e.message;}},broken);
- assert.match(failure,/copy.exception.family|copy exception|copy-exception/i);assert.equal(await page.evaluate(()=>JSON.stringify(window.cardBlocks.savedWorkspace())),current);
- assert.deepEqual(errors,[]);console.log(JSON.stringify({typedCopySockets:true,copyToolbox:true,creatorNamePreserved:true,manaProvenanceChecked:true,named180Import:true,named180Startup:true,bindingKeysRetained:true,grantedAbilityScopesRetained:true,failedUpgradeKeepsWorkspace:true,errors},null,2));
- await browser.close();
+ await checkNamedDocuments(page,'copy');
+ assert.deepEqual(errors,[]);await browser.close();
 })().catch(async e=>{console.error(e);if(browser)await browser.close();process.exitCode=1;});

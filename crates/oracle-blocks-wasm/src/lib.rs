@@ -1,12 +1,21 @@
 //! Browser entry point to the same validator used by native IR consumers.
-use oracle_ir_contract::{ir::UnifiedCard, validate, value};
+use oracle_ir_contract::{ir::{UnifiedCard, SCHEMA_VERSION}, validate, value};
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 mod oracle;
 pub use oracle::{ir_to_oracle, oracle_to_ir, oracle_status};
 
+fn require_current_schema(value: &value::Value) -> Result<(), String> {
+    if value["schema_version"].as_u64() == Some(u64::from(SCHEMA_VERSION)) {
+        Ok(())
+    } else {
+        Err(format!("Expected Oracle IR schema {SCHEMA_VERSION}."))
+    }
+}
+
 fn check(input: &str) -> Result<UnifiedCard, String> {
     let value = oracle_ir_contract::json_input::value(input)?;
+    require_current_schema(&value)?;
     let card: UnifiedCard = value::from_value(&value).map_err(|e| e.to_string())?;
     if value::to_value(&card).map_err(|e| e.to_string())? != value {
         return Err(
@@ -48,18 +57,6 @@ pub fn validate_ir(input: &str) -> String {
     }
 }
 
-/// Explicitly upgrade a persisted normalized document, retaining strict field
-/// and scope checks. Ordinary validation never guesses an old schema.
-#[wasm_bindgen]
-pub fn migrate_ir(input: &str) -> String {
-    match oracle_ir_contract::migrate::read_json(input) {
-        Ok(card) => {
-            json!({"valid":true,"ir":serde_json::to_string_pretty(&card).unwrap()}).to_string()
-        }
-        Err(error) => json!({"valid":false,"error":error}).to_string(),
-    }
-}
-
 /// Render card code using the Rust schema, shared defaults and naming policy.
 #[wasm_bindgen]
 pub fn format_card_code(input: &str) -> String {
@@ -95,9 +92,17 @@ pub fn describe_card_bindings(input: &str) -> String {
 /// Format a persisted authoring document; its names never enter engine IR.
 #[wasm_bindgen]
 pub fn format_card_document(input: &str) -> String {
-    match oracle_ir_contract::human::document::Document::from_json(input)
-        .and_then(|doc| doc.write().map(|code| (doc, code)))
-    {
+    let formatted = (|| {
+        let value = oracle_ir_contract::json_input::wrapped_value(input)?;
+        require_current_schema(&value["card"])?;
+        if value["version"].as_u64() != Some(2) {
+            return Err("Expected authoring document version 2.".into());
+        }
+        let doc = oracle_ir_contract::human::document::Document::from_json(input)?;
+        let code = doc.write()?;
+        Ok::<_, String>((doc, code))
+    })();
+    match formatted {
         Ok((document, code)) => {
             json!({"valid":true,"code":code,"document":serde_json::to_string(&document).unwrap()})
                 .to_string()

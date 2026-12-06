@@ -210,7 +210,6 @@ counts, slot IDs, distribution, chooser and selection constraints, and updates
 direct damage-recipient references within the same ability. Ordinary
 damage needs no checkbox; **⋯ → can't be prevented** adds the exceptional
 modifier. Its checkbox is the inverse of the wire model's `preventable` field.
-Older complete workspaces migrate without changing their damage semantics.
 
 The **Card code** button opens the editable code view without exposing internal
 block fields. **IR details** also reveals those fields for debugging. It omits serialization wrappers,
@@ -253,8 +252,8 @@ add `arrival: {tapped: true}` or permanent entry states. `Exile` can add
 add ordering; a placement chooser belongs to `TopOrBottom`. The normal view
 hides empty arrival fields. Conjuring keeps its owner separate from the
 battlefield controller and library position. Move costs and movement legality
-constraints use the same destination types. Old saved IR, named documents,
-workspaces and card code upgrade through the native checked migration.
+constraints use the same destination types. Saved IR, named documents and workspaces must use the current schema. Card
+code uses the current grammar.
 
 Coin procedures state whether the player calls the flip. A single `FlipCoin`
 keeps its own receipt; `FlipCoins` has a fixed count and `FlipCoinSeries` names
@@ -267,9 +266,7 @@ remain separate from whether an IR program is valid.
 Save workspace preserves the block layout; Export valid IR saves the actual IR.
 Import accepts `.card` files, IR JSON and saved workspaces. Edits are also saved to browser-local storage. Undo
 and redo use complete workspace snapshots so structural edits include their
-nested blocks. Connected v1 workspaces are migrated through the lossless IR
-codec, with the original workspace backed up locally; incomplete drafts remain
-available in their original representation.
+nested blocks. Import checks the current schema before replacing the editor.
 
 ## Build
 
@@ -313,20 +310,14 @@ The UI remains an IR authoring/debugging demo. Valid IR does not prove the card
 matches Oracle wording or that every operation has a Cantrip implementation.
 The browser demo limits documents to 2 MiB, IR nesting to 255 levels (card-code nesting to 128 levels) and editable
 lists to 2,048 elements. These interface limits do not change engine numeric
-types. Workspace presentation 6 saves carry a schema, model fingerprint and binding metadata. At the same IR schema,
-older layouts migrate through the typed codec with their original data backed
-up locally. Saved schema-179, schema-180, schema-181, schema-182 and schema-183 workspaces and IR JSON upgrade explicitly through
-Rust to schema 184; the bundle includes the old descriptor tables for decoding
-those blocks. The original workspace is backed up before conversion. A failed
-upgrade preserves the original draft and disables autosaving the fallback card
-until the user explicitly starts or imports another card. Unsupported schema
-epochs and unknown IR fields are rejected. Current card code uses typed entry
+types. Workspace files carry the current schema, a model fingerprint and binding
+metadata. The editor keeps an unsupported local draft in storage until the user
+starts or imports another card. Current card code uses typed entry
 records such as `entry: {tapped: true}` and typed copy exceptions such as
 `exceptions: [SetPowerToughness {power: 3, toughness: 3}]`. The Copies & tokens
 menu groups creation/copy actions and draggable exception blocks. Exception
 amounts accept literal shadows or expressions in the creating scope; granted
-rules have fresh scopes. Schema-180 saves with names retain their stable binding
-identities, including names in nested granted rules, after native migration.
+rules have fresh scopes. Saved names retain their binding identities, including names in nested granted rules.
 
 ## Verification
 
@@ -383,7 +374,7 @@ downloads complete valid IR. Readable-dump tests verify omitted empty fields,
 preserved 0/0, and the full wire representation. The updated toolbox/menu sprite
 is embedded so the standalone file still has no runtime network dependency.
 
-Workspace migration preserves Blockly's serialized checkbox booleans as well as
+Workspace restoration preserves Blockly's serialized checkbox booleans as well as
 the live `TRUE`/`FALSE` field representation. The full-corpus codec test exercises
 this serialized form, preventing a saved `preventable: true` (or other boolean)
 from silently changing during an authoring-view upgrade.
@@ -393,7 +384,7 @@ card code with equal canonical semantics; the normalized export is unchanged.
 All 33,529 also pass the block codec roundtrip and real Wasm IR validation.
 Browser checks cover all 134 non-draft action starters, action search, shared
 labels, code edits, rejected typos, draft preservation, target-domain inference,
-`.card` export, 14 varied Wasm card-code roundtrips and workspace migration.
+`.card` export, 14 varied Wasm card-code roundtrips and workspace restoration.
 
 ## Native named authoring documents
 
@@ -444,14 +435,9 @@ path suffix, and ambiguous or unavailable qualifications are rejected. A shared
 numeric receipt label is stored as a group expression with distinct declaration
 members; rename its declarations rather than the group expression.
 
-Version-1 documents are checked against their original grouping before an
-automatic metadata migration splits independent declarations. Their semantic
-card and explicit names survive. Workspace presentation 6 also migrates saved
-version-5 binding metadata, retaining the original draft in
-`mtgish.blockly.before-authoring-v6` until the native migration succeeds.
-Neither migration changes schema 180 or numeric ranges. The branch browser
-suite covers independent renames, qualified references, private scopes, complete
-group copies, legacy saves and version-1/version-2 document import:
+Current authoring documents store branch declarations and group members
+explicitly. The branch browser suite checks independent renames, qualified
+references, private scopes, group copies and named-document imports:
 
 ```sh
 npm run test:branches -- /tmp/card-blocks.html
@@ -472,8 +458,8 @@ granted rules are ability blocks, optional arrivals contain entry fields and a
 separate decider, and return callbacks connect directly to instructions. Timed
 entry rules use the ordinary change vocabulary. The uncommon artifact flag
 defaults to false. Old schema-181 saves retain stable binding keys, names in
-quoted abilities and private return-program scope names. Invalid migration keeps
-the existing workspace. Authoring document 2 and presentation 6 remain unchanged.
+quoted abilities and private return-program scope names. The historical importer kept
+the existing workspace on invalid input. Authoring document 2 and presentation 6 remain unchanged.
 
 ```sh
 npm run test:entry -- /tmp/card-blocks.html
@@ -486,7 +472,7 @@ retains its own batch and allowed duration. The shared four optional fields are
 removed. Search finds specific keyword starters, grouped by Rust's topic
 metadata alongside related actions. Amounts retain literal/expression sockets;
 ordinary versus explicitly counted forms remain distinct. Authentic schema-182
-workspaces retain their names, scopes and binding keys through migration.
+workspaces retained their names, scopes and binding keys in that release.
 
 ```sh
 npm run test:keywords -- /tmp/card-blocks.html
@@ -497,10 +483,8 @@ Choices & modes to start a modal ability or add a repetition, history, target
 sharing or acceptance rule. Announced selection supports a player chooser and
 random method together; implied modes follow their targets or requirements.
 The ordinary count, rules and mechanism stay hidden until expanded or changed.
-Native/Wasm migrations preserve schema-183 names and saved binding identities.
-`node rust_syntax/normalize/tools/blockly/test_modes.cjs` exercises direct count
-fields, rule discovery, authentic named workspace import/startup and rejection
-without replacing the current draft.
+`node web/test_modes.cjs` exercises direct count fields, rule discovery,
+current named workspace import and startup.
 
 `npm run test:target-modes -- /tmp/card-blocks.html` checks the direct target/mode
 views, real toolbox drags, local target allocation, scope isolation, safe removal,

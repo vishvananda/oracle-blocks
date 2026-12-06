@@ -32,7 +32,7 @@ including values outside JavaScript's safe-number range.
 
 The default build fetches a checksum-pinned catalog release using
 `catalog.lock.json`. The catalog contains 34,030 records assembled from the
-published Oracle Grammar 0.18.0 face bundle. Assembly uses the release's source
+published Oracle Grammar 0.20.0 face bundle. Assembly uses the release's source
 record and face identities to preserve complete multi-face cards and layouts.
 
 To prepare a catalog from a downloaded face release, run
@@ -58,15 +58,16 @@ npm --prefix web run test:all -- "$PWD/build/index.html"
 ```
 
 Browser tests exercise the real embedded Wasm, block editing, search, typed
-selectors, round trips, migrations, named bindings, unsafe integer boundaries,
+selectors, round trips, current-schema imports, named bindings, unsafe integer boundaries,
 optional controls, and Oracle parse/edit/verified print/refusal. CI builds the
 standalone HTML and retains it as an artifact after these checks.
 
 ## AST and validation
 
-Oracle Blocks uses `oracle-ir-contract` 0.16.1 and `oracle-ir-grammar` 0.18.0
-from Oracle Grammar (schema 239). The catalog builder derives the block schema
-from the published Rust declarations. [Oracle Grammar](https://github.com/vishvananda/oracle-grammar) · [Editor design notes](web/README.md)
+Oracle Blocks uses `oracle-ir-contract` 0.18.0 and `oracle-ir-grammar` 0.20.0
+from Oracle Grammar (schema 240). The catalog builder derives the block schema
+from the published Rust declarations. The editor accepts IR and saved workspaces
+from its current AST schema. [Oracle Grammar](https://github.com/vishvananda/oracle-grammar) · [Editor design notes](web/README.md)
 
 ## License
 

@@ -1,5 +1,6 @@
-/* Specific keyword starters, typed sockets and authentic schema-182 names. */
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+/* Specific keyword starters and typed sockets. */
+const assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const {checkNamedDocuments}=require('./check-named-documents.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 let browser;
 (async()=>{
@@ -29,35 +30,7 @@ let browser;
  const starter=await page.evaluate(()=>{const d=window.cardBlocks,b=d.workspace.getFlyout().getWorkspace().getAllBlocks(false).find(b=>b.state.ty.named==='KeywordAction'&&b.state.variant==='Fight');if(!b)throw Error('Specific Fight starter is missing');return {parent:!!b.getParent()?.previousConnection,first:!!b.getInput('F_first'),second:!!b.getInput('F_second'),amount:!!b.getInput('F_amount'),other:!!b.getInput('F_other')};});
  assert.deepEqual(starter,{parent:true,first:true,second:true,amount:false,other:false});
  await page.locator('#block-search').fill('');
- function metadataKeys(node,out=new Set()) {for(const m of Object.values(node.extraState?.bindings||{}))out.add(m.key);for(const input of Object.values(node.inputs||{})){if(input.block)metadataKeys(input.block,out);if(input.shadow)metadataKeys(input.shadow,out);}if(node.next?.block)metadataKeys(node.next.block,out);return [...out].sort();}
- const docs=fs.readFileSync(path.resolve(__dirname,'fixtures/keyword_documents_v182.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
- for(const [fixture,name] of [['fight','Abomination, Terrifying Titan'],['connive','Mask of the Schemer'],['amass','Along the Crooked Way']]) {
-  const old=require('./fixtures/workspace-v6-schema182-'+fixture+'.json'),oldDoc=docs.find(d=>d.card.faces[0].name===name),oldKeys=metadataKeys(old.workspace.blocks.blocks[0]);
-  const expected=await page.evaluate(async doc=>{const d=window.cardBlocks,r=await d.formatDocument(d.encode(doc));if(!r.valid)throw Error(r.error);return d.parseExact(r.document);},oldDoc);
-  async function checked() {
-   await page.waitForFunction(name=>window.cardBlocks.valid()&&window.cardBlocks.generated().faces[0].name===name&&window.cardBlocks.bindings.document().bindings.some(b=>b.name==='kept_0'),name);
-   const actual=await page.evaluate(()=>{const d=window.cardBlocks;return {ir:d.encode(d.generated()),doc:d.bindings.document(),save:d.savedWorkspace(),backup:JSON.parse(localStorage.getItem('mtgish.blockly.before-schema-upgrade'))};});
-   assert.deepEqual(JSON.parse(actual.ir),expected.card);
-   const names=doc=>doc.bindings.map(b=>[b.kind,b.scope_name,b.name,b.explicit]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-   assert.deepEqual(names(actual.doc),names(expected));assert.deepEqual(metadataKeys(actual.save.workspace.blocks.blocks[0]),oldKeys);
-   assert.equal(actual.save.schema,currentSchema);assert.deepEqual(actual.backup,old);
-  }
-  await page.locator('#file').setInputFiles({name:'named-keyword-workspace.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(old))});await checked();
-  await page.evaluate(old=>localStorage.setItem('mtgish.blockly.workspace.v1',JSON.stringify(old)),old);
-  await page.reload();await checked();
- }
- const current=await page.evaluate(()=>JSON.stringify(window.cardBlocks.savedWorkspace())),broken=structuredClone(require('./fixtures/workspace-v6-schema182-fight.json'));let forged=false;
- function corrupt(node) {if(node.extraState?.ty?.named==='KeywordAction'&&node.extraState.variant==='Fight'){node.extraState.variant='Transform';if(node.fields?.VARIANT)node.fields.VARIANT='Transform';forged=true;return;}for(const input of Object.values(node.inputs||{})){if(input.block)corrupt(input.block);if(input.shadow)corrupt(input.shadow);}if(node.next?.block)corrupt(node.next.block);}
- corrupt(broken.workspace.blocks.blocks[0]);assert.ok(forged);
- const failure=await page.evaluate(async old=>{try{await window.cardBlocks.migrateWorkspace(old);return null;}catch(e){return e.message;}},broken);
- assert.match(failure,/invalid parameters|keyword/i);assert.equal(await page.evaluate(()=>JSON.stringify(window.cardBlocks.savedWorkspace())),current);
- for(const old of fs.readFileSync(path.resolve(__dirname,'fixtures/keyword_subject_documents_v182.jsonl'),'utf8').trim().split('\n').map(JSON.parse)) {
-  const upgraded=await page.evaluate(async old=>{const d=window.cardBlocks,r=await d.formatDocument(d.encode(old));if(!r.valid)throw Error(r.error);return {document:d.parseExact(r.document),code:r.code};},old);
-  assert.deepEqual(upgraded.document.bindings,old.bindings);assert.match(upgraded.code,/other_creature/);
-  const oldArgs=old.card.faces[0].abilities[0].args.body.instructions[0].args.operation.args;
-  const newArgs=upgraded.document.card.faces[0].abilities[0].args.body.instructions[0].args.operation.args;
-  assert.deepEqual(newArgs.action[oldArgs.action].subject,oldArgs.object);
- }
- assert.deepEqual(errors,[]);console.log(JSON.stringify({specificKeywordStarters:true,typedAmountSocket:true,creatureTypePicker:true,creatorNamePreserved:true,named182Import:true,named182Startup:true,bindingKeysRetained:true,failedUpgradeKeepsWorkspace:true,optionalSubjectDocuments182:true,errors},null,2));
- await browser.close();
+ await checkNamedDocuments(page,'keywords');
+ await checkNamedDocuments(page,'keyword-subjects');
+ assert.deepEqual(errors,[]);await browser.close();
 })().catch(async e=>{console.error(e);if(browser)await browser.close();process.exitCode=1;});

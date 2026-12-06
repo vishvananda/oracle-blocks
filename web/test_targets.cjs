@@ -70,15 +70,7 @@ let browser,page;
  await page.evaluate(()=>window.cardBlocks.workspace.getAllBlocks(false).find(b=>b.state.ty.named==='TargetSpec').setFieldValue('0','TARGET_PRESET'));
  await page.waitForFunction(()=>window.cardBlocks.generated().faces[0].abilities[0].args.announcement.targets[0].kind==='DamageRecipient'&&window.cardBlocks.valid());
  assert.deepEqual((await target()).count,custom.count);
- // Saved workspaces predating the inverted checkbox migrate without flipping damage semantics.
- await page.evaluate(()=>{
-  const d=window.cardBlocks,v=d.blank(true);v.faces[0].abilities[0].args.body.instructions[0].args.operation={kind:'DealDamage',args:{source:{kind:'Source'},recipients:{kind:'Players',args:{kind:'All'}},amount:{kind:'Constant',args:3},rider:null,additional:[],preventable:true}};d.loadIR(v,false);
-  const saved=d.savedWorkspace();delete saved.presentation;
-  function legacy(b){delete b.extraState.negativePrevention;for(const k of Object.keys(b.fields||{}))if(k.endsWith('preventable'))b.fields[k]=!(b.fields[k]===true||b.fields[k]==='TRUE');Object.values(b.inputs||{}).forEach(i=>{if(i.block)legacy(i.block);if(i.shadow)legacy(i.shadow);});if(b.next?.block)legacy(b.next.block);}
-  saved.workspace.blocks.blocks.forEach(legacy);const before=d.encode(d.generated());d.restore(saved);if(d.encode(d.generated())!==before)throw Error('Migration changed prevention');
- });
- await page.waitForFunction(()=>window.cardBlocks.valid());
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({readableTargets:true,allFourChoices:true,invertedPrevention:true,hiddenResultIds:true,customFiltersPreserved:true,countsPreserved:true,legacyMigration:true,abilityScopePreserved:true,targetEditUndo:true,errors},null,2));
+ console.log(JSON.stringify({readableTargets:true,allFourChoices:true,invertedPrevention:true,hiddenResultIds:true,customFiltersPreserved:true,countsPreserved:true,abilityScopePreserved:true,targetEditUndo:true,errors},null,2));
  await browser.close();
 })().catch(async e=>{console.error(e);if(page)console.error(await page.evaluate(()=>({error:document.getElementById('validation-detail').textContent,ir:window.cardBlocks.generated()})));if(browser)await browser.close();process.exitCode=1;});
